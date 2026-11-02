@@ -1,0 +1,60 @@
+# API Contract - SmartCampus
+
+This document describes the REST API used by the SmartCampus frontend. All endpoints are prefixed with `/api`.
+
+## Authentication
+- `POST /api/auth/login`
+  - Request: `{ "email": "string", "password": "string" }`
+  - Response 200: `{ "token": "string", "user": { "id": "string", "name": "string", "email": "string", "role": "ETUDIANT" | "ENSEIGNANT" | "ADMIN" } }`
+  - Response 401: `{ "error": { "code": "AUTH_INVALID", "message": "Email ou mot de passe incorrect" } }`
+- `GET /api/auth/me`
+  - Response 200: `{ "user": { "id": "string", "name": "string", "email": "string", "role": "ETUDIANT" | "ENSEIGNANT" | "ADMIN" } }`
+  - Response 401: `{ "error": { "code": "AUTH_INVALID", "message": "Session expirée" } }`
+- `POST /api/auth/logout`
+  - Response 200: `{ "success": true }`
+
+## Rooms
+- `GET /api/rooms`
+  - Query Params: `search`, `minCapacity`, `type`, `status`
+  - Response 200: `Array<{ id: string, name: string, location: string, capacity: number, type: string, status: "ACTIVE" | "INACTIVE", description: string }>`
+- `GET /api/rooms/{id}`
+  - Response 200: `{ id: string, name: string, location: string, capacity: number, type: string, status: "ACTIVE" | "INACTIVE", description: string }`
+- `GET /api/rooms/{id}/reservations`
+  - Query Params: `date=YYYY-MM-DD` (obligatoire)
+  - Response 200: `Array<{ id: string, startTime: string, endTime: string, userName: string }>`
+- `POST /api/rooms` (Admin)
+  - Request: `{ name: string, location: string, capacity: number, type: string, status: "ACTIVE" | "INACTIVE" }`
+  - Response 201: `{ id: string, ... }`
+- `PUT /api/rooms/{id}` (Admin)
+  - Request: `{ name: string, location: string, capacity: number, type: string, status: "ACTIVE" | "INACTIVE" }`
+  - Response 200: `{ id: string, ... }`
+- `PATCH /api/rooms/{id}/deactivate` (Admin)
+  - Response 200: `{ "success": true }`
+
+## Reservations
+- `GET /api/reservations`
+  - Query Params: `mine=true`
+  - Response 200: `Array<{ id: string, roomId: string, roomName: string, startTime: string, endTime: string, userId: string, userName: string, status: "CONFIRMED" | "CANCELLED" }>`
+- `POST /api/reservations`
+  - Request: `{ roomId: string, startTime: string, endTime: string }` (ISO 8601 avec fuseau horaire)
+  - Response 201: `{ id: string, ... }`
+  - Response 409: `{ "error": { "code": "RESERVATION_OVERLAP", "message": "Ce créneau est déjà réservé" } }`
+- `PATCH /api/reservations/{id}/cancel`
+  - Response 200: `{ "success": true }`
+
+## System
+- `GET /api/health`
+  - Response 200: `{ "status": "UP" }`
+
+## Error Format
+All errors follow this shape:
+`{ "error": { "code": "STRING_CODE", "message": "Message en français" } }`
+
+| Code | Statut HTTP | Description |
+| :--- | :--- | :--- |
+| `AUTH_INVALID` | 401 | Email ou mot de passe incorrect / Session expirée |
+| `FORBIDDEN` | 403 | Action non autorisée pour ce rôle |
+| `ROOM_INACTIVE` | 400 | La salle choisie n'est pas active |
+| `INVALID_TIME_RANGE` | 400 | Heure de fin doit être après l'heure de début |
+| `RESERVATION_OVERLAP` | 409 | Conflit avec une autre réservation existante |
+| `NOT_FOUND` | 404 | Ressource introuvable |
