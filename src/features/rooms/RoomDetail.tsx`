@@ -1,0 +1,146 @@
+import { useParams, useNavigate } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import apiClient from '../../api/client';
+import type { Room, Reservation } from '../../api/types';
+import { Button } from '../../components/ui/Button';
+import { Card, CardContent } from '../../components/ui/Card';
+import { Badge } from '../../components/ui/Badge';
+import { MapPin, Users, Tag, Calendar, Clock, ArrowLeft } from 'lucide-react';
+
+export function RoomDetail() {
+  const { id } = useParams<{ id: string }>();
+  const navigate = useNavigate();
+
+  const { data: room, isLoading: roomLoading, error: roomError } = useQuery<Room>({
+    queryKey: ['room', id],
+    queryFn: async () => {
+      const response = await apiClient.get(`/rooms/${id}`);
+      return response.data;
+    },
+  });
+
+  const { data: reservations, isLoading: resLoading } = useQuery<Reservation[]>({
+    queryKey: ['room-reservations', id],
+    queryFn: async () => {
+      const response = await apiClient.get(`/rooms/${id}/reservations`);
+      return response.data;
+    },
+    enabled: !!id,
+  });
+
+  if (roomLoading) return <div className="p-8 text-center">Chargement...</div>;
+  if (roomError || !room) return <div className="p-8 text-center text-red-500">Salle introuvable.</div>;
+
+  return (
+    <div className="max-w-4xl mx-auto space-y-6">
+      <Button
+        variant="ghost"
+        className="mb-4 text-slate-600 hover:text-primary gap-2"
+        onClick={() => navigate(-1)}
+      >
+        <ArrowLeft className="h-4 w-4" />
+        Retour aux salles
+      </Button>
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        {/* Left Column: Room Info */}
+        <div className="lg:col-span-2 space-y-6">
+          <Card>
+            <CardContent className="p-6 space-y-6">
+              <div className="flex justify-between items-start">
+                <div className="space-y-1">
+                  <h1 className="text-3xl font-bold text-slate-900">{room.name}</h1>
+                  <div className="flex items-center gap-2">
+                    <Badge variant={room.status === 'ACTIVE' ? 'success' : 'error'}>
+                      {room.status === 'ACTIVE' ? 'Active' : 'Inactive'}
+                    </Badge>
+                    <span className="text-sm text-slate-500">{room.type}</span>
+                  </div>
+                </div}
+                <Button
+                  variant="primary"
+                  disabled={room.status === 'INACTIVE'}
+                  onClick={() => navigate(`/rooms/${id}/book`)}
+                >
+                  Réserver cette salle
+                </Button>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 py-6 border-y border-slate-100">
+                <div className="flex items-center gap-3">
+                  <div className="p-2 bg-slate-100 rounded-lg text-slate-600">
+                    <MapPin className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <p className="text-xs text-slate-500 font-medium uppercase">Localisation</p>
+                    <p className="text-sm font-semibold text-slate-900">{room.location}</p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-3">
+                  <div className="p-2 bg-slate-100 rounded-lg text-slate-600">
+                    <Users className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <p className="text-xs text-slate-500 font-medium uppercase">Capacité</p>
+                    <p className="text-sm font-semibold text-slate-900">{room.capacity} pers.</p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-3">
+                  <div className="p-2 bg-slate-100 rounded-lg text-slate-600">
+                    <Tag className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <p className="text-xs text-slate-500 font-medium uppercase">Type</p>
+                    <p className="text-sm font-semibold text-slate-900">{room.type}</p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <h3 className="text-lg font-semibold text-slate-900">Description</h3>
+                <p className="text-slate-600 leading-relaxed">
+                  {room.description || 'Aucune description détaillée disponible pour cette salle.'}
+                </p>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Right Column: Today's Reservations */}
+        <div className="space-y-6">
+          <Card>
+            <CardContent className="p-6 space-y-4">
+              <div className="flex items-center gap-2 mb-2">
+                <Calendar className="h-5 w-5 text-primary" />
+                <h3 className="font-bold text-slate-900">Occupations aujourd'hui</h3>
+              </div>
+
+              {resLoading ? (
+                <div className="space-y-3">
+                  {[...Array(3)].map((_, i) => <Skeleton key={i} className="h-12 w-full" />)}
+                </div>
+              ) : reservations?.length === 0 ? (
+                <p className="text-sm text-slate-500 text-center py-4">Aucune réservation pour aujourd'hui.</p>
+              ) : (
+                <div className="space-y-3">
+                  {reservations.map((res) => (
+                    <div key={res.id} className="p-3 rounded-lg border border-slate-100 bg-slate-50 space-y-1">
+                      <div className="flex justify-between items-center">
+                        <span className="text-xs font-bold text-slate-700">{res.user?.name || 'Utilisateur'}</span>
+                        <Badge variant="info" className="text-[10px] py-0 px-1.5">Confirmée</Badge>
+                      </div>
+                      <div className="flex items-center gap-1 text-xs text-slate-500">
+                        <Clock className="h-3 w-3" />
+                        {res.startTime} - {res.endTime}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+    </div>
+  );
+}
