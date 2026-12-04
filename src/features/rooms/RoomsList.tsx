@@ -8,12 +8,14 @@ import { Badge } from '../../components/ui/Badge';
 import { Input } from '../../components/ui/Input';
 import { Skeleton } from '../../components/ui/Skeleton';
 import { Search, Users, MapPin, Tag } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 
 interface RoomsListProps {
   onSelectRoom: (id: string) => void;
 }
 
 export function RoomsList({ onSelectRoom }: RoomsListProps) {
+  const navigate = useNavigate();
   const [search, setSearch] = useState('');
   const [filterStatus, setFilterStatus] = useState('ALL');
   const [filterType, setFilterType] = useState('ALL');
@@ -156,7 +158,7 @@ export function RoomsList({ onSelectRoom }: RoomsListProps) {
                       <Button
                         variant="primary"
                         className="flex-1"
-                        onClick={() => onSelectRoom(room.id)}
+                        onClick={() => navigate(`/rooms/${room.id}/book`)}
                         disabled={room.status === 'INACTIVE'}
                         title={room.status === 'INACTIVE' ? 'Cette salle est actuellement inactive' : ''}
                       >

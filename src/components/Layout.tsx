@@ -32,6 +32,12 @@ const Layout = ({ children }: { children: React.ReactNode }) => {
       role: 'all'
     },
     {
+      label: 'Calendrier',
+      href: '/calendar',
+      icon: CalendarDays,
+      role: 'all'
+    },
+    {
       label: 'Mes réservations',
       href: '/reservations',
       icon: CalendarDays,
