@@ -9,9 +9,6 @@ RUN npm run build
 
 # Stage 2: Production
 FROM nginx:stable-alpine
-# Create a non-root user for security
-RUN addgroup -S nginxuser && adduser -S nginxuser -G nginxuser
-USER nginxuser
 
 COPY --from=build /app/dist /usr/share/nginx/html
 COPY nginx.conf /etc/nginx/conf.d/default.conf

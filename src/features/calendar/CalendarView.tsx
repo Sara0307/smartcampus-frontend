@@ -1,87 +1,173 @@
-import React from 'react';
-import { Card, CardContent } from '../../components/ui/Card';
-import { Badge } from '../../components/ui/Badge';
-import { Calendar as CalendarIcon, Clock, User } from 'lucide-react';
-
-interface Reservation {
-  id: string;
-  roomName: string;
-  user: string;
-  start: string;
-  end: string;
-  status: 'Confirmée' | 'En attente';
-}
-
-const MOCK_DAY_RESERVATIONS: Reservation[] = [
-  { id: '1', roomName: 'Amphi A', user: 'Prof. Martin', start: '08:00', end: '10:00', status: 'Confirmée' },
-  { id: '2', roomName: 'Salle 204', user: 'Jean Dupont', start: '10:30', end: '12:00', status: 'En attente' },
-  { id: '3', roomName: 'Labo Info 1', user: 'Marie Curie', start: '14:00', end: '16:00', status: 'Confirmée' },
-];
-
-export const CalendarView = () => {
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Link } from "react-router-dom";
+import api from "../../api/client";
+import type { Reservation, Room } from "../../api/types";
+import { Feedback, field, action } from "../admin/Management";
+const day = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const shift = (d: Date, n: number) => {
+  const x = new Date(d);
+  x.setDate(x.getDate() + n);
+  return x;
+};
+export function CalendarView() {
+  const [date, D] = useState(day(new Date()));
+  const [week, W] = useState(true);
+  const [room, R] = useState("");
+  const [person, P] = useState("");
+  const [selected, S] = useState<Reservation | null>(null);
+  const start = new Date(date + "T00:00:00");
+  const days = Array.from({ length: week ? 7 : 1 }, (_, i) => shift(start, i));
+  const rooms = useQuery<Room[]>({
+    queryKey: ["rooms"],
+    queryFn: async () => (await api.get("/rooms")).data,
+  });
+  const q = useQuery<Reservation[]>({
+    queryKey: ["reservations", "calendar", date, week, room],
+    queryFn: async () =>
+      (
+        await api.get("/reservations", {
+          params: {
+            from: start.toISOString(),
+            to: shift(start, days.length).toISOString(),
+            roomId: room || undefined,
+            status: "CONFIRMED",
+          },
+        })
+      ).data,
+  });
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-2xl font-bold text-slate-900">Calendrier des Salles</h2>
-          <p className="text-slate-500">Vue journalière des occupations</p>
-        </div>
-        <div className="flex gap-2">
-          <button className="px-4 py-2 text-sm font-medium bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors">Jour</button>
-          <button className="px-4 py-2 text-sm font-medium bg-primary text-white rounded-lg shadow-sm">Semaine</button>
+    <section className="space-y-4">
+      <h1 className="text-2xl font-bold">Calendrier des salles</h1>
+      <div className="flex flex-wrap gap-2">
+        <button
+          className={action}
+          onClick={() => D(day(shift(start, -days.length)))}
+        >
+          Précédent
+        </button>
+        <button className={action} onClick={() => D(day(new Date()))}>
+          Aujourd’hui
+        </button>
+        <button
+          className={action}
+          onClick={() => D(day(shift(start, days.length)))}
+        >
+          Suivant
+        </button>
+        <button aria-pressed={!week} onClick={() => W(false)}>
+          Jour
+        </button>
+        <button aria-pressed={week} onClick={() => W(true)}>
+          Semaine
+        </button>
+      </div>
+      <div className="grid sm:grid-cols-3 gap-3">
+        <input
+          aria-label="Date"
+          type="date"
+          className={field}
+          value={date}
+          onChange={(e) => {
+            if (e.target.value) D(e.target.value);
+          }}
+        />
+        <select
+          aria-label="Salle"
+          className={field}
+          value={room}
+          onChange={(e) => R(e.target.value)}
+        >
+          <option value="">Toutes les salles</option>
+          {rooms.data?.map((r) => (
+            <option key={r.id} value={r.id}>
+              {r.name}
+            </option>
+          ))}
+        </select>
+        <input
+          aria-label="Utilisateur"
+          className={field}
+          placeholder="Filtrer par utilisateur"
+          value={person}
+          onChange={(e) => P(e.target.value)}
+        />
+      </div>
+      <Feedback query={rooms} />
+      <Feedback query={q} />
+      {selected && (
+        <article className="bg-white border p-4 rounded-xl">
+          <h2 className="font-bold">{selected.roomName}</h2>
+          <p>
+            {selected.userName} ·{" "}
+            {new Date(selected.startTime).toLocaleString("fr-FR")} –{" "}
+            {new Date(selected.endTime).toLocaleString("fr-FR")}
+          </p>
+          <button onClick={() => S(null)}>Fermer</button>
+        </article>
+      )}
+      <div className="overflow-x-auto">
+        <div
+          className="grid gap-2"
+          style={{
+            gridTemplateColumns: `repeat(${days.length},minmax(150px,1fr))`,
+          }}
+        >
+          {days.map((d) => {
+            const items =
+              q.data?.filter(
+                (r) =>
+                  new Date(r.startTime) < shift(d, 1) &&
+                  new Date(r.endTime) > d &&
+                  r.userName.toLowerCase().includes(person.toLowerCase()),
+              ) ?? [];
+            return (
+              <article
+                key={day(d)}
+                className="bg-white rounded-xl border p-3 min-h-48 space-y-2"
+              >
+                <h2 className="font-bold">
+                  {d.toLocaleDateString("fr-FR", {
+                    weekday: "short",
+                    day: "numeric",
+                    month: "short",
+                  })}
+                </h2>
+                {items
+                  .sort((a, b) => a.startTime.localeCompare(b.startTime))
+                  .map((r) => (
+                    <button
+                      key={r.id}
+                      className="block w-full text-left bg-blue-100 text-blue-900 p-2 rounded"
+                      onClick={() => S(r)}
+                    >
+                      {r.roomName}
+                      <br />
+                      {new Date(r.startTime).toLocaleTimeString("fr-FR", {
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })}{" "}
+                      –{" "}
+                      {new Date(r.endTime).toLocaleTimeString("fr-FR", {
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })}
+                      <br />
+                      Occupée
+                    </button>
+                  ))}
+                {q.isSuccess && !items.length && (
+                  <p className="text-sm text-slate-500">Aucune réservation</p>
+                )}
+              </article>
+            );
+          })}
         </div>
       </div>
-
-      <Card>
-        <CardContent className="p-0">
-          <div className="grid grid-cols-1 lg:grid-cols-12 border-b border-slate-200 bg-slate-50">
-            <div className="p-4 border-r border-slate-200 font-semibold text-slate-600 text-sm">Salles</div>
-            {[...Array(12)].map((_, i) => (
-              <div key={i} className="p-4 text-center font-semibold text-slate-600 text-sm border-r border-slate-200 last:border-r-0">
-                {`${8 + i}:00`}
-              </div>
-            ))}
-          </div>
-
-          <div className="divide-y divide-slate-200">
-            {['Amphi A', 'Salle 204', 'Labo Info 1'].map((room) => (
-              <div key={room} className="grid grid-cols-1 lg:grid-cols-12 min-h-[80px]">
-                <div className="p-4 border-r border-slate-200 font-medium text-slate-900 bg-slate-50/50 flex items-center">
-                  {room}
-                </div>
-                <div className="col-span-11 relative bg-white">
-                  {MOCK_DAY_RESERVATIONS
-                    .filter(res => res.roomName === room)
-                    .map(res => {
-                      const startHour = parseInt(res.start.split(':')[0]);
-                      const duration = 2; // Simplified to 2h for demo
-                      const left = ((startHour - 8) * (100 / 12));
-                      const width = (duration * (100 / 12));
-
-                      return (
-                        <div
-                          key={res.id}
-                          className="absolute top-2 bottom-2 rounded-md p-2 text-xs shadow-sm border border-blue-200 transition-all hover:shadow-md cursor-pointer"
-                          style={{
-                            left: `${left}%`,
-                            width: `${width}%`,
-                            backgroundColor: res.status === 'Confirmée' ? 'var(--accent-soft)' : '#fef3c7',
-                            color: res.status === 'Confirmée' ? 'var(--accent)' : '#92400e'
-                          }}
-                        >
-                          <div className="font-bold truncate">Occupée</div>
-                          <div className="flex items-center gap-1 opacity-80">
-                            <Clock className="h-3 w-3" /> {res.start} - {res.end}
-                          </div>
-                        </div>
-                      );
-                    })}
-                </div>
-              </div>
-            ))}
-          </div>
-        </CardContent>
-      </Card>
-    </div>
+      <Link className={action} to={room ? `/rooms/${room}/book` : "/rooms"}>
+        Nouvelle réservation
+      </Link>
+    </section>
   );
-};
+}

@@ -1,97 +1,101 @@
-import React from 'react';
-import { Card, CardContent } from '../../components/ui/Card';
-import { Button } from '../../components/ui/Button';
-import { Badge } from '../../components/ui/Badge';
-import { DoorOpen, CalendarDays, LayoutDashboard } from 'lucide-react';
-
-export const DashboardPage = () => {
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import {
+  BarChart,
+  Bar,
+  LineChart,
+  Line,
+  PieChart,
+  Pie,
+  Tooltip,
+  XAxis,
+  YAxis,
+  ResponsiveContainer,
+  Legend,
+} from "recharts";
+import api from "../../api/client";
+import type { DashboardStats, StatsPeriod } from "../../api/types";
+import { Feedback, field } from "../admin/Management";
+export function DashboardPage() {
+  const [period, P] = useState<StatsPeriod>("week");
+  const q = useQuery<DashboardStats>({
+    queryKey: ["stats", period],
+    queryFn: async () => (await api.get("/stats", { params: { period } })).data,
+  });
+  const d = q.data;
   return (
-    <div className="space-y-8">
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <Card>
-          <CardContent className="p-6">
-            <div className="text-sm font-medium text-slate-500 mb-1">Salles Totales</div>
-            <div className="text-3xl font-bold text-slate-900">24</div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-6">
-            <div className="text-sm font-medium text-slate-500 mb-1">Disponibles Maintenant</div>
-            <div className="text-3xl font-bold text-green-600">12</div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-6">
-            <div className="text-sm font-medium text-slate-500 mb-1">Réservations Aujourd'hui</div>
-            <div className="text-3xl font-bold text-slate-900">48</div>
-          </CardContent>
-        </Card>
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        <div className="lg:col-span-2 space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-xl font-bold text-slate-900">Réservations Récentes</h2>
-            <Button variant="ghost" className="text-sm">Voir tout</Button>
+    <section className="space-y-6">
+      <h1 className="text-2xl font-bold">Tableau de bord</h1>
+      <label>
+        Période
+        <select
+          className={field}
+          value={period}
+          onChange={(e) => P(e.target.value as StatsPeriod)}
+        >
+          <option value="day">Jour</option>
+          <option value="week">Semaine</option>
+          <option value="month">Mois</option>
+        </select>
+      </label>
+      <Feedback query={q} />
+      {d && (
+        <>
+          <div className="grid sm:grid-cols-2 xl:grid-cols-4 gap-4">
+            {[
+              ["Salles totales", d.totalRooms],
+              ["Réservations à venir", d.upcomingReservations],
+              ["Salles disponibles", d.availableRooms],
+              ["Salles occupées", d.occupiedRooms],
+            ].map(([k, v]) => (
+              <article key={k} className="bg-white border rounded-xl p-5">
+                <p>{k}</p>
+                <strong className="text-3xl">{v}</strong>
+              </article>
+            ))}
           </div>
-          <Card>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-medium">
-                  <tr>
-                    <th className="px-6 py-3">Utilisateur</th>
-                    <th className="px-6 py-3">Salle</th>
-                    <th className="px-6 py-3">Créneau</th>
-                    <th className="px-6 py-3">Statut</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-200">
-                  <tr>
-                    <td className="px-6 py-4 font-medium text-slate-900">Jean Dupont</td>
-                    <td className="px-6 py-4 text-slate-600">Amphi A</td>
-                    <td className="px-6 py-4 text-slate-600">08:00 - 10:00</td>
-                    <td className="px-6 py-4"><Badge variant="success">Confirmée</Badge></td>
-                  </tr>
-                  <tr>
-                    <td className="px-6 py-4 font-medium text-slate-900">Marie Curie</td>
-                    <td className="px-6 py-4 text-slate-600">Salle 204</td>
-                    <td className="px-6 py-4 text-slate-600">10:30 - 12:00</td>
-                    <td className="px-6 py-4"><Badge variant="warning">En attente</Badge></td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </Card>
-        </div>
-
-        <div className="space-y-4">
-          <h2 className="text-xl font-bold text-slate-900">Accès Rapide</h2>
-          <div className="grid grid-cols-1 gap-4">
-            <Card className="hover:border-primary transition-colors cursor-pointer group" onClick={() => window.location.href = '/rooms'}>
-              <CardContent className="flex items-center gap-4 p-4">
-                <div className="p-2 bg-blue-100 text-blue-600 rounded-lg group-hover:bg-blue-600 group-hover:text-white transition-colors">
-                  <DoorOpen className="h-5 w-5" />
-                </div>
-                <div>
-                  <div className="font-semibold text-slate-900">Salles</div>
-                  <div className="text-xs text-slate-500">Consulter les disponibilités</div>
-                </div>
-              </CardContent>
-            </Card>
-            <Card className="hover:border-primary transition-colors cursor-pointer group" onClick={() => window.location.href = '/reservations'}>
-              <CardContent className="flex items-center gap-4 p-4">
-                <div className="p-2 bg-purple-100 text-purple-600 rounded-lg group-hover:bg-purple-600 group-hover:text-white transition-colors">
-                  <CalendarDays className="h-5 w-5" />
-                </div>
-                <div>
-                  <div className="font-semibold text-slate-900">Réservations</div>
-                  <div className="text-xs text-slate-500">Gérer vos créneaux</div>
-                </div>
-              </CardContent>
-            </Card>
+          <div className="grid lg:grid-cols-2 gap-4">
+            <article className="bg-white p-4 rounded-xl">
+              <h2>Salles les plus demandées</h2>
+              <ResponsiveContainer width="100%" height={280}>
+                <BarChart data={d.topRooms}>
+                  <XAxis dataKey="roomName" />
+                  <YAxis allowDecimals={false} />
+                  <Tooltip />
+                  <Bar dataKey="count" fill="#2563eb" name="Réservations" />
+                </BarChart>
+              </ResponsiveContainer>
+            </article>
+            <article className="bg-white p-4 rounded-xl">
+              <h2>Réservations par période</h2>
+              <ResponsiveContainer width="100%" height={280}>
+                <LineChart data={d.timeline}>
+                  <XAxis dataKey="label" />
+                  <YAxis allowDecimals={false} />
+                  <Tooltip />
+                  <Line dataKey="count" stroke="#2563eb" name="Réservations" />
+                </LineChart>
+              </ResponsiveContainer>
+            </article>
+            <article className="bg-white p-4 rounded-xl">
+              <h2>Répartition par rôle</h2>
+              <ResponsiveContainer width="100%" height={280}>
+                <PieChart>
+                  <Pie
+                    data={d.byRole}
+                    dataKey="count"
+                    nameKey="role"
+                    fill="#2563eb"
+                    label
+                  />
+                  <Tooltip />
+                  <Legend />
+                </PieChart>
+              </ResponsiveContainer>
+            </article>
           </div>
-        </div>
-      </div>
-    </div>
+        </>
+      )}
+    </section>
   );
-};
+}

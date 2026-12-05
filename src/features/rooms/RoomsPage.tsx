@@ -1,14 +1,16 @@
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { RoomsList } from './RoomsList';
-import { AdminRoomForm } from './AdminRoomForm';
-import type { Room } from '../../api/types';
-import { useAuth } from '../auth/AuthContext';
+import { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { RoomsList } from "./RoomsList";
+import { AdminRoomForm } from "./AdminRoomForm";
+import type { Room } from "../../api/types";
+import { useAuth } from "../auth/AuthContext";
 
 export function RoomsPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
-  const [selectedRoomForEdit, setSelectedRoomForEdit] = useState<Room | null>(null);
+  const [selectedRoomForEdit, setSelectedRoomForEdit] = useState<Room | null>(
+    null,
+  );
   const [isAdminAdding, setIsAdminAdding] = useState(false);
 
   const handleSelectRoom = (id: string) => {
@@ -19,7 +21,7 @@ export function RoomsPage() {
     <div className="p-8 max-w-6xl mx-auto">
       <div className="flex justify-between items-center mb-8">
         <h1 className="text-3xl font-bold text-gray-800">Gestion des Salles</h1>
-        {user?.role === 'ADMIN' && (
+        {user?.role === "ADMIN" && (
           <button
             onClick={() => setIsAdminAdding(true)}
             className="bg-green-600 text-white px-4 py-2 rounded-md hover:bg-green-700 transition-colors shadow-sm"
@@ -38,9 +40,7 @@ export function RoomsPage() {
             >
               ✕
             </button>
-            <AdminRoomForm
-              onSuccess={() => setIsAdminAdding(false)}
-            />
+            <AdminRoomForm onSuccess={() => setIsAdminAdding(false)} />
           </div>
         </div>
       )}
@@ -62,7 +62,10 @@ export function RoomsPage() {
         </div>
       )}
 
-      <RoomsList onSelectRoom={handleSelectRoom} />
+      <RoomsList
+        onSelectRoom={handleSelectRoom}
+        onEdit={user?.role === "ADMIN" ? setSelectedRoomForEdit : undefined}
+      />
     </div>
   );
 }
