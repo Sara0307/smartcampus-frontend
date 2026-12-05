@@ -90,3 +90,17 @@ Les tests sont basés sur Vitest et React Testing Library.
 ```bash
 npm run test
 ```
+
+## Livraison frontend — intégration
+Sous Windows PowerShell : `Copy-Item .env.example .env`, puis `npm ci` et `npm run dev`. Sous Linux/macOS : `cp .env.example .env`.
+
+Comptes de démonstration supplémentaires : `enseignant@smartcampus.ma`, `admin@smartcampus.ma` (mot de passe `123456` pour les trois comptes). Les données mock sont temporaires et une bannière identifie ce mode. En mode mock conserver `VITE_API_BASE_URL=/api`.
+
+Pour l'intégration réelle, désactiver le mock et configurer l'URL réelle incluant le préfixe API. Le contrat proposé et les décisions à valider sont dans `docs/api-contract.md`. Les variables Vite sont intégrées au build : reconstruire après modification en production. Ne pas placer de secrets dans les variables VITE_.
+
+### Vérifications de cette livraison
+- Compilation TypeScript : réussie dans l'environnement de préparation.
+- Build Vite et Vitest : non vérifiés, car les dépendances fournies dans le ZIP étaient installées pour Windows et le module natif Rollup Linux manquait. Réinstaller avec `npm ci` sur la machine cible, puis lancer `npm run build` et `npm test`.
+- `npm run lint` est désormais un contrôle TypeScript (pas un véritable linter); oxlint n'était pas installé dans le projet original.
+- Docker/Jenkins, rendu navigateur, responsive et API réelle : à valider sur l'environnement cible.
+- Les règles d'approbation et de priorité sont en attente de validation métier.
